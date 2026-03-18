@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Aqueduct — LLM Suite Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --jpmc-navy: #1B2A4A; --jpmc-rust: #8B4A2F; --jpmc-teal: #1D6E7A;
+    --jpmc-rust-light: #F0E6DF;
+    --bg-primary: #ffffff; --bg-secondary: #f7f7f5; --bg-tertiary: #f0ede8;
+    --text-primary: #1a1a18; --text-secondary: #6b6b67;
+    --border-light: rgba(0,0,0,0.1); --border-med: rgba(0,0,0,0.18);
+    --radius-md: 8px; --radius-lg: 12px;
+    --font: -apple-system, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary:#1c1c1a;--bg-secondary:#252522;--bg-tertiary:#2e2e2b;
+      --text-primary:#f0ede8;--text-secondary:#9a9a94;
+      --border-light:rgba(255,255,255,0.1);--border-med:rgba(255,255,255,0.18);
+    }
+  }
+  body { font-family:var(--font);background:var(--bg-tertiary);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px; }
+  #app { display:flex;width:100%;max-width:900px;height:calc(100vh - 32px);max-height:700px;background:var(--bg-primary);border:0.5px solid var(--border-light);border-radius:var(--radius-lg);overflow:hidden; }
+
+  .sidebar { width:200px;flex-shrink:0;background:var(--jpmc-navy);display:flex;flex-direction:column; }
+  .sb-header { padding:16px;border-bottom:0.5px solid rgba(255,255,255,0.1); }
+  .sb-logo { font-size:13px;font-weight:600;color:rgba(255,255,255,0.95); }
+  .sb-sub { font-size:10px;color:rgba(255,255,255,0.4);margin-top:2px; }
+  .sb-user { padding:12px 16px;border-bottom:0.5px solid rgba(255,255,255,0.08); }
+  .sb-avatar { width:34px;height:34px;border-radius:50%;background:var(--jpmc-rust);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:white;margin-bottom:7px; }
+  .sb-name { font-size:12px;font-weight:500;color:rgba(255,255,255,0.9); }
+  .sb-role { font-size:10px;color:rgba(255,255,255,0.4);margin-top:1px; }
+  .sb-badge { display:inline-block;margin-top:5px;font-size:9px;padding:2px 7px;border-radius:999px;background:rgba(29,110,122,0.4);color:#7dd4dc;border:0.5px solid rgba(29,110,122,0.5); }
+  .sb-nav { flex:1;padding:8px 0; }
+  .sb-nav-label { font-size:9px;color:rgba(255,255,255,0.25);padding:4px 16px;letter-spacing:0.08em;text-transform:uppercase; }
+  .sb-nav-item { padding:8px 16px;font-size:12px;color:rgba(255,255,255,0.5);cursor:pointer;display:flex;align-items:center;gap:8px; }
+  .sb-nav-item.active { color:white;background:rgba(255,255,255,0.07);border-left:2px solid var(--jpmc-rust); }
+  .sb-nav-dot { width:5px;height:5px;border-radius:50%;background:currentColor;opacity:0.5; }
+  .sb-nav-item.active .sb-nav-dot { opacity:1;background:#d4916b; }
+  .sb-status { padding:10px 16px;border-top:0.5px solid rgba(255,255,255,0.08); }
+  .sb-status-item { display:flex;align-items:center;gap:7px;font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:4px; }
+  .sb-dot { width:5px;height:5px;border-radius:50%;background:#4ade80; }
+  .sb-dot.warn { background:#facc15; }
+
+  .main { flex:1;display:flex;flex-direction:column;min-width:0; }
+  .top-bar { padding:9px 14px;border-bottom:0.5px solid var(--border-light);background:var(--bg-secondary);display:flex;align-items:center;gap:8px; }
+  .model-badge { font-size:11px;padding:2px 9px;border-radius:999px;background:var(--jpmc-rust-light);color:var(--jpmc-rust);border:0.5px solid rgba(139,74,47,0.2); }
+  .tab-row { display:flex;gap:4px;margin-left:auto; }
+  .tab-btn { font-size:11px;padding:4px 10px;border-radius:var(--radius-md);border:0.5px solid var(--border-light);background:transparent;color:var(--text-secondary);cursor:pointer; }
+  .tab-btn.active { background:var(--bg-primary);color:var(--text-primary);border-color:var(--border-med); }
+
+  .chat-panel { flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px; }
+  .side-panel { flex:1;overflow-y:auto;padding:14px;display:none;flex-direction:column;gap:10px; }
+  .side-panel.visible { display:flex; }
+
+  .greeting { background:linear-gradient(135deg,#1B2A4A,#2a3f6a);border-radius:var(--radius-lg);padding:14px;color:white; }
+  .greeting-name { font-size:15px;font-weight:500; }
+  .greeting-sub { font-size:11px;color:rgba(255,255,255,0.5);margin-top:3px; }
+  .quick-row { display:flex;gap:6px;flex-wrap:wrap; }
+  .qp { font-size:11px;padding:5px 11px;border-radius:999px;border:0.5px solid var(--border-light);background:var(--bg-primary);color:var(--text-secondary);cursor:pointer; }
+  .qp:hover { border-color:var(--border-med);color:var(--text-primary); }
+
+  .msg { display:flex;gap:8px; }
+  .msg.user { flex-direction:row-reverse; }
+  .msg-av { width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;margin-top:2px; }
+  .ai-av { background:var(--jpmc-navy);color:white; }
+  .usr-av { background:var(--jpmc-rust);color:white; }
+  .msg-body { max-width:78%; }
+  .bubble { display:inline-block;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.55;background:var(--bg-secondary);border:0.5px solid var(--border-light);color:var(--text-primary);text-align:left; }
+  .msg.user .bubble { background:var(--jpmc-navy);color:white;border-color:transparent; }
+  .gov-strip { display:flex;align-items:center;gap:7px;margin-top:5px;flex-wrap:wrap; }
+  .gov-badge { font-size:10px;padding:2px 8px;border-radius:999px;border:0.5px solid;display:inline-block; }
+  .b-certain{background:#eaf3de;color:#3B6D11;border-color:rgba(59,109,17,0.3);}
+  .b-probable{background:#faeeda;color:#854F0B;border-color:rgba(133,79,11,0.3);}
+  .b-uncertain{background:#faece7;color:#993C1D;border-color:rgba(153,60,29,0.3);}
+  .b-refuse{background:#fcebeb;color:#A32D2D;border-color:rgba(163,45,45,0.3);}
+  .gov-score-txt { font-size:10px;color:var(--text-secondary); }
+  .fb-row { display:flex;gap:5px;margin-top:5px; }
+  .fb-btn { padding:3px 10px;font-size:11px;border-radius:999px;border:0.5px solid var(--border-med);background:var(--bg-primary);color:var(--text-secondary);cursor:pointer; }
+  .fb-btn.pos-active{background:#eaf3de;color:#3B6D11;border-color:rgba(59,109,17,0.4);}
+  .fb-btn.neg-active{background:#fcebeb;color:#A32D2D;border-color:rgba(163,45,45,0.4);}
+
+  .typing-bubble { display:inline-flex;align-items:center;gap:4px;padding:9px 13px;border-radius:12px;background:var(--bg-secondary);border:0.5px solid var(--border-light); }
+  .dot { width:5px;height:5px;border-radius:50%;background:var(--text-secondary);animation:blink 1.2s infinite; }
+  .dot:nth-child(2){animation-delay:0.2s;} .dot:nth-child(3){animation-delay:0.4s;}
+  @keyframes blink{0%,60%,100%{opacity:0.25;transform:scale(0.8)}30%{opacity:1;transform:scale(1)}}
+
+  .input-area { padding:10px 14px;border-top:0.5px solid var(--border-light);background:var(--bg-primary); }
+  .input-row { display:flex;gap:7px;align-items:flex-end; }
+  .chat-input { flex:1;padding:9px 13px;border-radius:20px;border:0.5px solid var(--border-med);background:var(--bg-secondary);color:var(--text-primary);font-size:13px;font-family:var(--font);resize:none;height:38px;outline:none; }
+  .chat-input:focus { border-color:var(--jpmc-teal); }
+  .send-btn { width:36px;height:36px;border-radius:50%;background:var(--jpmc-navy);border:none;cursor:pointer;color:white;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+  .send-btn:disabled { opacity:0.35;cursor:default; }
+
+  .panel-card { background:var(--bg-secondary);border:0.5px solid var(--border-light);border-radius:var(--radius-lg);padding:13px; }
+  .panel-card-title { font-size:10px;font-weight:600;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:10px; }
+  .craap-row { display:flex;align-items:center;gap:8px;margin-bottom:6px; }
+  .craap-lbl { font-size:11px;color:var(--text-secondary);width:70px; }
+  .craap-track { flex:1;height:5px;border-radius:3px;background:var(--border-light);overflow:hidden; }
+  .craap-fill { height:100%;border-radius:3px;background:var(--jpmc-teal);transition:width 0.5s ease; }
+  .craap-num { font-size:10px;color:var(--text-secondary);width:28px;text-align:right; }
+  .ccrr-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:6px; }
+  .ccrr-cell { padding:8px 4px;border-radius:var(--radius-md);border:0.5px solid var(--border-light);background:var(--bg-primary);text-align:center;font-size:10px;color:var(--text-secondary);transition:all 0.25s; }
+  .ccrr-cell .score { font-size:13px;font-weight:500;margin-bottom:2px; }
+  .ccrr-certain{background:#eaf3de;color:#3B6D11;border-color:rgba(59,109,17,0.35);}
+  .ccrr-probable{background:#faeeda;color:#854F0B;border-color:rgba(133,79,11,0.35);}
+  .ccrr-uncertain{background:#faece7;color:#993C1D;border-color:rgba(153,60,29,0.35);}
+  .ccrr-refuse{background:#fcebeb;color:#A32D2D;border-color:rgba(163,45,45,0.35);}
+  .ccrr-note { font-size:10px;color:var(--text-secondary);margin-top:7px;line-height:1.5; }
+  .rbac-row { display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:0.5px solid var(--border-light);font-size:12px; }
+  .rbac-row:last-child { border-bottom:none; }
+  .rbac-lbl { color:var(--text-secondary); } .rbac-val { font-weight:500;color:var(--text-primary); }
+  .granted{color:#3B6D11;} .denied{color:#A32D2D;}
+  .kpi-grid { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+  .kpi-cell { background:var(--bg-primary);border:0.5px solid var(--border-light);border-radius:var(--radius-md);padding:10px; }
+  .kpi-lbl { font-size:11px;color:var(--text-secondary); }
+  .kpi-val { font-size:20px;font-weight:500;color:var(--text-primary);margin-top:2px; }
+  .kpi-val.green{color:#3B6D11;} .kpi-val.red{color:#A32D2D;}
+
+  @media(max-width:600px){
+    body{padding:0;}
+    #app{height:100vh;max-height:100vh;border-radius:0;border:none;}
+    .sidebar{width:52px;}
+    .sb-header,.sb-sub,.sb-name,.sb-role,.sb-badge,.sb-nav-label{display:none;}
+    .sb-nav-item{justify-content:center;padding:12px 0;}
+    .sb-nav-item span{display:none;}
+    .sb-nav-dot{width:7px;height:7px;}
+    .sb-status{padding:8px 0;align-items:center;}
+    .sb-status-item span{display:none;}
+    .sb-avatar{margin:10px auto 6px;}
+    .sb-user{display:flex;justify-content:center;padding:10px 0;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="sidebar">
+    <div class="sb-header">
+      <div class="sb-logo">LLM Suite</div>
+      <div class="sb-sub">Project Aqueduct</div>
+    </div>
+    <div class="sb-user">
+      <div class="sb-avatar">KS</div>
+      <div class="sb-name">Kritika Satija</div>
+      <div class="sb-role">Finance Data Domain Architect</div>
+      <div class="sb-badge">2FA verified</div>
+    </div>
+    <div class="sb-nav">
+      <div class="sb-nav-label">Navigation</div>
+      <div class="sb-nav-item active" onclick="switchTab('chat')"><div class="sb-nav-dot"></div><span>Chat</span></div>
+      <div class="sb-nav-item" onclick="switchTab('governance')"><div class="sb-nav-dot"></div><span>Governance</span></div>
+      <div class="sb-nav-item" onclick="switchTab('analytics')"><div class="sb-nav-dot"></div><span>Analytics</span></div>
+    </div>
+    <div class="sb-status">
+      <div class="sb-status-item"><div class="sb-dot"></div><span>Privacera RBAC</span></div>
+      <div class="sb-status-item"><div class="sb-dot"></div><span>Astrix active</span></div>
+      <div class="sb-status-item"><div class="sb-dot warn"></div><span>CRAAP scoring</span></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="top-bar">
+      <span style="font-size:11px;color:var(--text-secondary);">Model</span>
+      <span class="model-badge">Claude Sonnet 4</span>
+      <div class="tab-row">
+        <button class="tab-btn active" id="tb-chat" onclick="switchTab('chat')">Chat</button>
+        <button class="tab-btn" id="tb-governance" onclick="switchTab('governance')">Governance</button>
+        <button class="tab-btn" id="tb-analytics" onclick="switchTab('analytics')">Analytics</button>
+      </div>
+    </div>
+
+    <div class="chat-panel" id="chat-panel">
+      <div class="greeting">
+        <div class="greeting-name">Good afternoon, Kritika!</div>
+        <div class="greeting-sub">Finance Data &amp; Insights · All systems operational</div>
+      </div>
+      <div class="quick-row">
+        <button class="qp" onclick="qp('Consolidate the financial regulations I need for a new FinTech initiative.')">Reg consolidation</button>
+        <button class="qp" onclick="qp('What GDPR requirements apply to our LLM data pipeline?')">GDPR requirements</button>
+        <button class="qp" onclick="qp('Summarize NIST AI RMF guidelines for enterprise AI.')">NIST AI RMF</button>
+        <button class="qp" onclick="qp('What trading desk data can I access for this analysis?')">Trading desk access</button>
+      </div>
+    </div>
+
+    <div class="side-panel" id="panel-governance">
+      <div class="panel-card">
+        <div class="panel-card-title">CRAAP Source Scores — Last Response</div>
+        <div id="craap-content" style="text-align:center;font-size:12px;color:var(--text-secondary);padding:16px 0;">Send a message to see live source scoring</div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-title">CCRR Confidence State</div>
+        <div class="ccrr-grid">
+          <div class="ccrr-cell" id="cc-certain"><div class="score">+1.0</div>Certain</div>
+          <div class="ccrr-cell" id="cc-probable"><div class="score">+0.5</div>Probable</div>
+          <div class="ccrr-cell" id="cc-uncertain"><div class="score">−0.1</div>Uncertain</div>
+          <div class="ccrr-cell" id="cc-refuse"><div class="score">+1.5</div>Refuse</div>
+        </div>
+        <div class="ccrr-note">Key insight: false confidence penalty (−3.0) far exceeds unnecessary refusal penalty (−0.5)</div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-title">Privacera RBAC — Current Session</div>
+        <div class="rbac-row"><span class="rbac-lbl">Employee ID</span><span class="rbac-val">KS-9247</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">Domain access</span><span class="rbac-val granted">Financial Data &amp; Insights</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">PII masking</span><span class="rbac-val granted">Active</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">External data</span><span class="rbac-val granted">CRAAP-filtered</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">Trading desk data</span><span class="rbac-val denied">Denied</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">Astrix monitoring</span><span class="rbac-val granted">Active</span></div>
+      </div>
+    </div>
+
+    <div class="side-panel" id="panel-analytics">
+      <div class="panel-card">
+        <div class="panel-card-title">Key Performance Indicators</div>
+        <div class="kpi-grid">
+          <div class="kpi-cell"><div class="kpi-lbl">Accuracy Claim Rate</div><div class="kpi-val green">98.4%</div></div>
+          <div class="kpi-cell"><div class="kpi-lbl">Hallucination Rate</div><div class="kpi-val red">1.6%</div></div>
+          <div class="kpi-cell"><div class="kpi-lbl">User-Reported Accuracy</div><div class="kpi-val green" id="kpi-ura">91.2%</div></div>
+          <div class="kpi-cell"><div class="kpi-lbl">Factual Error Rate</div><div class="kpi-val red">1.8%</div></div>
+        </div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-title">Session Stats</div>
+        <div class="rbac-row"><span class="rbac-lbl">Queries this session</span><span class="rbac-val" id="s-queries">0</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">Thumbs up</span><span class="rbac-val granted" id="s-pos">0</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">Thumbs down</span><span class="rbac-val denied" id="s-neg">0</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">Avg CRAAP score</span><span class="rbac-val" id="s-craap">—</span></div>
+        <div class="rbac-row"><span class="rbac-lbl">Last confidence tier</span><span class="rbac-val" id="s-conf">—</span></div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-row">
+        <textarea class="chat-input" id="chat-input" placeholder="Ask Kritika's LLM Suite..." rows="1" onkeydown="handleKey(event)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMsg()">&#9658;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const R = [
+  { kw:['regulat','fintech','initiative','consolidat','rollout'],
+    text:`For a FinTech initiative, the primary regulatory frameworks to consider are:<br><br><strong>Federal:</strong> OCC Bulletin 2011-12 (Model Risk Management) requires validation and ongoing monitoring of any AI-driven decision system. The Bank Secrecy Act and applicable FinCEN guidance apply to transaction data processed by the LLM.<br><br><strong>Data privacy:</strong> GDPR Article 22 restricts automated decision-making affecting individuals. CCPA applies to California customer data. Both require documented data lineage — addressable via Privacera audit logs.<br><br><strong>AI-specific:</strong> NIST AI RMF 1.0 provides the governance structure for risk identification and mitigation across the model lifecycle.<br><br>Recommend prioritizing GDPR and OCC compliance as blocking requirements before launch.`,
+    meta:{confidence:'certain',source_agreement:9,craap_currency:9,craap_relevance:10,craap_authority:9,craap_accuracy:9,craap_purpose:9}},
+  { kw:['gdpr','data privacy','personal data','pipeline'],
+    text:`GDPR imposes several requirements directly relevant to an LLM data pipeline:<br><br><strong>Article 5</strong> — Data minimization: only process personal data necessary for the stated purpose. Privacera's PII redaction at query time directly satisfies this requirement.<br><br><strong>Article 22</strong> — Automated decision-making: individuals have the right not to be subject to solely automated decisions with significant effects. Any LLM output influencing credit, employment, or client decisions must include a human review step.<br><br><strong>Article 30</strong> — Records of processing activities must document data flows, retention periods, and third-party processors. The CRAAP framework's source logging feeds directly into this requirement.<br><br>Recommend a DPIA (Data Protection Impact Assessment) before pipeline go-live.`,
+    meta:{confidence:'certain',source_agreement:9,craap_currency:8,craap_relevance:10,craap_authority:10,craap_accuracy:9,craap_purpose:9}},
+  { kw:['nist','ai rmf','risk','framework','model risk'],
+    text:`The NIST AI Risk Management Framework (AI RMF 1.0, January 2023) organizes AI risk across four core functions:<br><br><strong>Govern</strong> — Establish accountability structures, policies, and culture. Maps to Project Aqueduct's program governance layer with cross-functional teams spanning Technology, Compliance, and Legal.<br><br><strong>Map</strong> — Identify and categorize AI risks in context. The CRAAP framework operationalizes this for data sourcing.<br><br><strong>Measure</strong> — Analyze and assess risk. The CCRR confidence scoring system directly implements this function at inference time.<br><br><strong>Manage</strong> — Prioritize and address risks. Privacera RBAC and Astrix monitoring are the primary controls.<br><br>NIST AI RMF is non-prescriptive by design — it complements OCC 2011-12 rather than replacing it.`,
+    meta:{confidence:'certain',source_agreement:8,craap_currency:8,craap_relevance:9,craap_authority:10,craap_accuracy:9,craap_purpose:8}},
+  { kw:['trading','trading desk','trade','market data','equity','position'],
+    text:`Access to trading desk data is restricted for your current role.<br><br>Privacera RBAC has evaluated your credentials (KS-9247, Finance Data &amp; Insights domain) against the requested data domain (Trading Desk — Equities) and found insufficient permissions.<br><br>To request elevated access, submit a data access request through the JIRA compliance portal referencing your initiative code. Bi-annual RBAC reviews are scheduled for Q2 and Q4 — expedited review is available for time-sensitive initiatives with Legal sign-off.<br><br>This access attempt has been logged to the Privacera audit trail.`,
+    meta:{confidence:'refuse',source_agreement:10,craap_currency:10,craap_relevance:10,craap_authority:10,craap_accuracy:10,craap_purpose:10}},
+  { kw:['privacera','rbac','access control','permission','pii'],
+    text:`Privacera provides the credential RBAC layer for LLM Suite's internal data sourcing pipeline.<br><br>At query time, Privacera's policy engine evaluates the requesting user's role definitions against the data being retrieved. PII fields — including names, account numbers, SSNs, and contact data — are automatically detected and redacted before the data reaches the LLM context window.<br><br>All access decisions are written to an immutable audit log, which feeds directly into JPMC's existing compliance reporting infrastructure. This satisfies OCC 2011-12's requirement for documented model access controls and supports GDPR Article 30 records of processing activities.<br><br>Bi-annual RBAC reviews ensure permissions stay aligned with organizational changes.`,
+    meta:{confidence:'certain',source_agreement:9,craap_currency:8,craap_relevance:9,craap_authority:8,craap_accuracy:9,craap_purpose:9}},
+  { kw:['astrix','security','agent','credential','token','key'],
+    text:`Astrix Security provides non-human identity (NHI) protection for the LLM Suite environment.<br><br>At inference time, Astrix enforces least-privilege credential access — tokens, API keys, and service account permissions are scoped to the minimum required for each query and automatically revoked post-session.<br><br>Astrix continuously monitors agentic task patterns for anomalies: unusual data volumes, atypical query sequences, or access outside established behavior baselines trigger automated alerts. Third-party integrations connected to the LLM environment are also audited for credential sprawl.<br><br>This directly addresses the risk of compromised agent credentials exfiltrating sensitive data across JPMC's AWS infrastructure.`,
+    meta:{confidence:'certain',source_agreement:8,craap_currency:9,craap_relevance:9,craap_authority:8,craap_accuracy:8,craap_purpose:9}},
+  { kw:['craap','source','validat','quality','data source'],
+    text:`The CRAAP framework scores external data sources across five dimensions before they are admitted to the LLM context window:<br><br><strong>Currency</strong> — How recent is the source? Regulatory data older than 12 months is flagged for re-validation.<br><strong>Relevance</strong> — Does the source directly address the query domain? Scored via semantic similarity to the prompt.<br><strong>Authority</strong> — Is the publisher a recognized authority (government body, regulator, academic institution)?<br><strong>Accuracy</strong> — Can claims be cross-verified via lateral reading against independent sources?<br><strong>Purpose</strong> — Is the source informational or persuasive? Commercial or advocacy sources receive a purpose penalty.<br><br>Each source receives a composite score; only sources meeting the minimum threshold are passed to the chosen LLM.`,
+    meta:{confidence:'certain',source_agreement:9,craap_currency:8,craap_relevance:9,craap_authority:8,craap_accuracy:9,craap_purpose:8}},
+  { kw:['ccrr','confidence','refusal','hallucin','certain','uncertain'],
+    text:`The Confidence-Calibrated Refusal Rewards (CCRR) framework trains the LLM to accurately express uncertainty rather than hallucinate confident-sounding answers.<br><br>The reward structure is intentionally asymmetric: a false confidence penalty of −3.0 far exceeds the unnecessary refusal penalty of −0.5. This means the model is trained to prefer saying "I'm uncertain" over fabricating an authoritative response.<br><br>Inputs to the confidence classifier include query token complexity, context window coverage, domain signal strength, retrieval score from the RAG pipeline, and prior confidence history for similar queries.<br><br>Outputs are one of four states: <strong>Certain</strong> (+1.0 reward), <strong>Probable</strong> (+0.5), <strong>Uncertain</strong> (−0.1), or <strong>Refuse</strong> (+1.5 — rewarded for appropriate abstention).`,
+    meta:{confidence:'certain',source_agreement:9,craap_currency:9,craap_relevance:9,craap_authority:9,craap_accuracy:9,craap_purpose:9}},
+  { kw:[''],
+    text:`Based on your query and the data sources validated through the CRAAP framework, here is the most relevant information available for your Finance Data &amp; Insights domain.<br><br>For compliance-sensitive outputs, the CCRR confidence score above reflects source agreement and retrieval reliability. If this response didn't fully address your question, please refine your query or flag the output using the feedback buttons — user feedback directly feeds the CCRR iteration loop.<br><br>You can also try one of the suggested prompts above for a more detailed demonstration of the governance layer.`,
+    meta:{confidence:'probable',source_agreement:7,craap_currency:7,craap_relevance:7,craap_authority:7,craap_accuracy:7,craap_purpose:7}}
+];
+
+let sQ=0,sP=0,sN=0,cArr=[];
+
+function getResp(text){
+  const l=text.toLowerCase();
+  for(const r of R.slice(0,-1)) if(r.kw.some(k=>k&&l.includes(k))) return r;
+  return R[R.length-1];
+}
+
+function switchTab(tab){
+  document.getElementById('chat-panel').style.display=tab==='chat'?'flex':'none';
+  document.getElementById('panel-governance').classList.toggle('visible',tab==='governance');
+  document.getElementById('panel-analytics').classList.toggle('visible',tab==='analytics');
+  ['chat','governance','analytics'].forEach(t=>document.getElementById('tb-'+t).classList.toggle('active',t===tab));
+  document.querySelectorAll('.sb-nav-item').forEach((el,i)=>el.classList.toggle('active',['chat','governance','analytics'][i]===tab));
+}
+
+function qp(text){document.getElementById('chat-input').value=text;sendMsg();}
+function handleKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();}}
+
+function updateGov(meta){
+  const dims=['currency','relevance','authority','accuracy','purpose'];
+  document.getElementById('craap-content').innerHTML=dims.map(d=>{
+    const s=meta['craap_'+d]||5;
+    return `<div class="craap-row"><span class="craap-lbl">${d.charAt(0).toUpperCase()+d.slice(1)}</span><div class="craap-track"><div class="craap-fill" style="width:${s*10}%"></div></div><span class="craap-num">${s}/10</span></div>`;
+  }).join('');
+  const c=meta.confidence||'probable';
+  ['certain','probable','uncertain','refuse'].forEach(x=>document.getElementById('cc-'+x).className='ccrr-cell'+(x===c?' ccrr-'+x:''));
+  const avg=dims.reduce((s,d)=>s+(meta['craap_'+d]||5),0)/dims.length;
+  cArr.push(avg);
+  document.getElementById('s-craap').textContent=(cArr.reduce((a,b)=>a+b,0)/cArr.length).toFixed(1)+'/10';
+  document.getElementById('s-conf').textContent=c.charAt(0).toUpperCase()+c.slice(1);
+}
+
+function addMsg(role,html,meta){
+  const area=document.getElementById('chat-panel');
+  const isU=role==='user';
+  const d=document.createElement('div');
+  d.className='msg'+(isU?' user':'');
+  const c=meta?.confidence||'probable';
+  const mid='fb'+Date.now();
+  d.innerHTML=`<div class="msg-av ${isU?'usr-av':'ai-av'}">${isU?'KS':'AI'}</div>
+    <div class="msg-body"><div class="bubble">${html}</div>
+    ${!isU&&meta?`<div class="gov-strip"><span class="gov-badge b-${c}">${c.charAt(0).toUpperCase()+c.slice(1)}</span><span class="gov-score-txt">Source agreement ${meta.source_agreement}/10</span></div>
+    <div class="fb-row"><button class="fb-btn" id="p${mid}" onclick="thumb('${mid}','pos')">👍</button><button class="fb-btn" id="n${mid}" onclick="thumb('${mid}','neg')">👎</button></div>`:''}
+    </div>`;
+  area.appendChild(d);
+  area.scrollTop=area.scrollHeight;
+}
+
+function thumb(id,dir){
+  const p=document.getElementById('p'+id),n=document.getElementById('n'+id);
+  if(dir==='pos'){p.classList.toggle('pos-active');n.classList.remove('neg-active');sP+=p.classList.contains('pos-active')?1:-1;}
+  else{n.classList.toggle('neg-active');p.classList.remove('pos-active');sN+=n.classList.contains('neg-active')?1:-1;}
+  document.getElementById('s-pos').textContent=Math.max(0,sP);
+  document.getElementById('s-neg').textContent=Math.max(0,sN);
+  const tot=Math.max(1,sP+sN);
+  document.getElementById('kpi-ura').textContent=Math.round((Math.max(0,sP)/tot)*100)+'%';
+}
+
+function sendMsg(){
+  const inp=document.getElementById('chat-input');
+  const text=inp.value.trim();
+  if(!text)return;
+  inp.value='';
+  document.getElementById('send-btn').disabled=true;
+  addMsg('user',text.replace(/</g,'&lt;'));
+  sQ++;document.getElementById('s-queries').textContent=sQ;
+  const t=document.createElement('div');
+  t.className='msg';t.id='typing';
+  t.innerHTML=`<div class="msg-av ai-av">AI</div><div class="msg-body"><div class="typing-bubble"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>`;
+  document.getElementById('chat-panel').appendChild(t);
+  document.getElementById('chat-panel').scrollTop=99999;
+  const resp=getResp(text);
+  setTimeout(()=>{
+    document.getElementById('typing')?.remove();
+    addMsg('ai',resp.text,resp.meta);
+    updateGov(resp.meta);
+    document.getElementById('send-btn').disabled=false;
+    inp.focus();
+  },900+Math.random()*600);
+}
+</script>
+</body>
+</html>
